@@ -152,14 +152,42 @@ public class ExpenseFrame extends javax.swing.JFrame {
 
         try {
             Connection con = DBConnection.getConnection();
-            PreparedStatement ps = con.prepareStatement(
-                "INSERT INTO expense (user_id, month, expense) VALUES (?, ?, ?)");
-            ps.setInt(1, userId);
-            ps.setString(2, month);
-            ps.setDouble(3, expense);
-            ps.executeUpdate();
+            PreparedStatement checkPs = con.prepareStatement(
+            "SELECT expense FROM expense WHERE user_id=? AND month=?"
+        );
+        checkPs.setInt(1, userId);
+        checkPs.setString(2, month);
 
-            JOptionPane.showMessageDialog(this, "Expense Added Successfully!");
+        ResultSet rs = checkPs.executeQuery();
+
+        if (rs.next()) {
+            // Month already exists → Update total
+            double oldExpense = rs.getDouble("expense");
+            double newTotal = oldExpense + expense;
+
+            PreparedStatement updatePs = con.prepareStatement(
+                "UPDATE expense SET expense=? WHERE user_id=? AND month=?"
+            );
+            updatePs.setDouble(1, newTotal);
+            updatePs.setInt(2, userId);
+            updatePs.setString(3, month);
+            updatePs.executeUpdate();
+
+            JOptionPane.showMessageDialog(this,
+                "Expense updated! New total for " + month + " = " + newTotal);
+        } else {
+            // Month not found → Insert new row
+            PreparedStatement insertPs = con.prepareStatement(
+                "INSERT INTO expense (user_id, month, expense) VALUES (?, ?, ?)"
+            );
+            insertPs.setInt(1, userId);
+            insertPs.setString(2, month);
+            insertPs.setDouble(3, expense);
+            insertPs.executeUpdate();
+
+            JOptionPane.showMessageDialog(this,
+                "Expense added for " + month + " = " + expense);
+        }
         } catch (Exception e) {
             e.printStackTrace();
         }
